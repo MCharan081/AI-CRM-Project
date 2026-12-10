@@ -177,22 +177,22 @@ export default function App() {
             }
           />
           <Route
-  path="/admin"
-  element={
-    currentUser ? (
-      <>
-        <PlaceholderPage
-          title="Admin Settings & Budgets (FE-30, FE-31)"
-          description="Configure users, role assignments, provider credit budgets, and scraper registry."
-          roleRequirement="admin"
+          path="/admin"
+          element={
+            currentUser ? (
+              <>
+                <PlaceholderPage
+                  title="Admin Settings & Budgets (FE-30, FE-31)"
+                  description="Configure users, role assignments, provider credit budgets, and scraper registry."
+                  roleRequirement="admin"
+                />
+                <ScraperLogsDrawer scraperName="Website A" />
+              </>
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
         />
-        <ScraperLogsDrawer scraperName="Website A" />
-      </>
-    ) : (
-      <Navigate to="/login" replace />
-    )
-  }
-/>
           <Route path="/" element={<Navigate to="/pipeline" replace />} />
           <Route
             path="*"
