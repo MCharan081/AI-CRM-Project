@@ -1,3 +1,4 @@
+import ScraperLogsDrawer from './pages/Admin/ScraperLogsDrawer'
 import React, { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Sidebar } from './components/layout/Sidebar'
@@ -176,19 +177,22 @@ export default function App() {
             }
           />
           <Route
-            path="/admin"
-            element={
-              currentUser ? (
-                <PlaceholderPage
-                  title="Admin Settings & Budgets (FE-30, FE-31)"
-                  description="Configure users, role assignments, provider credit budgets, and scraper registry."
-                  roleRequirement="admin"
-                />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
+  path="/admin"
+  element={
+    currentUser ? (
+      <>
+        <PlaceholderPage
+          title="Admin Settings & Budgets (FE-30, FE-31)"
+          description="Configure users, role assignments, provider credit budgets, and scraper registry."
+          roleRequirement="admin"
+        />
+        <ScraperLogsDrawer scraperName="Website A" />
+      </>
+    ) : (
+      <Navigate to="/login" replace />
+    )
+  }
+/>
           <Route path="/" element={<Navigate to="/pipeline" replace />} />
           <Route
             path="*"
@@ -206,4 +210,3 @@ export default function App() {
     </BrowserRouter>
   )
 }
-
