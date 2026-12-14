@@ -1,8 +1,9 @@
 
-import React, { useState } from 'react'
-import { loadMockScraperLogs } from './scraperLogsMockData'
+import React, { useEffect, useRef, useState } from 'react'
+import { loadScraperLogs } from './scraperLogsMockData'
 
 export default function ScraperLogsDrawer({
+  scraperId,
   scraperName = 'Example Scraper',
   simulateError = false,
   simulateEmpty = false,
@@ -12,15 +13,22 @@ export default function ScraperLogsDrawer({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const triggerButtonRef = useRef(null)
+  const drawerRef = useRef(null)
+  const closeButtonRef = useRef(null)
+
   async function refreshLogs() {
     setLoading(true)
     setError('')
 
     try {
-      const data = await loadMockScraperLogs({
+      const data = await loadScraperLogs({
+        scraperId,
+        scraperName,
         simulateError,
         simulateEmpty,
       })
+
       setLogs(data)
     } catch (err) {
       setError(err.message || 'Something went wrong.')
@@ -35,10 +43,79 @@ export default function ScraperLogsDrawer({
     refreshLogs()
   }
 
+  function closeDrawer() {
+    setIsOpen(false)
+  }
+
+  // Keyboard support and focus management
+  useEffect(() => {
+    if (!isOpen) return
+
+    closeButtonRef.current?.focus()
+
+    function handleKeyDown(event) {
+      // Escape closes the drawer
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setIsOpen(false)
+        return
+      }
+
+      // Keep keyboard focus inside the drawer
+      if (event.key === 'Tab') {
+        const drawer = drawerRef.current
+
+        if (!drawer) return
+
+        const focusableElements = drawer.querySelectorAll(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+
+        const firstElement = focusableElements[0]
+        const lastElement = focusableElements[focusableElements.length - 1]
+
+        if (!firstElement) {
+          event.preventDefault()
+          drawer.focus()
+          return
+        }
+
+        if (
+          event.shiftKey &&
+          (document.activeElement === firstElement ||
+            !drawer.contains(document.activeElement))
+        ) {
+          event.preventDefault()
+          lastElement.focus()
+        } else if (
+          !event.shiftKey &&
+          (document.activeElement === lastElement ||
+            !drawer.contains(document.activeElement))
+        ) {
+          event.preventDefault()
+          firstElement.focus()
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+
+      // Return focus to the View Logs button
+      triggerButtonRef.current?.focus()
+    }
+  }, [isOpen])
+
   return (
     <div style={{ padding: '24px' }}>
       <button
+        ref={triggerButtonRef}
+        type="button"
         onClick={openDrawer}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         style={{
           padding: '10px 18px',
           background: 'var(--color-primary)',
@@ -54,7 +131,8 @@ export default function ScraperLogsDrawer({
       {isOpen && (
         <>
           <div
-            onClick={() => setIsOpen(false)}
+            onClick={closeDrawer}
+            aria-hidden="true"
             style={{
               position: 'fixed',
               inset: 0,
@@ -64,9 +142,11 @@ export default function ScraperLogsDrawer({
           />
 
           <div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Scraper execution logs"
+            aria-labelledby="scraper-logs-heading"
+            tabIndex={-1}
             style={{
               position: 'fixed',
               top: 0,
@@ -91,18 +171,27 @@ export default function ScraperLogsDrawer({
               }}
             >
               <div>
-                <h2 style={{ margin: 0 }}>Scraper Logs</h2>
+                <h2 id="scraper-logs-heading" style={{ margin: 0 }}>
+                  Scraper Logs
+                </h2>
+
                 <p style={{ color: 'var(--color-text-muted)' }}>
                   {scraperName}
                 </p>
               </div>
 
-              <button onClick={() => setIsOpen(false)}>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={closeDrawer}
+                aria-label="Close scraper logs"
+              >
                 ✕
               </button>
             </div>
 
             <button
+              type="button"
               onClick={refreshLogs}
               disabled={loading}
               style={{
@@ -115,14 +204,27 @@ export default function ScraperLogsDrawer({
             </button>
 
             {loading && (
-              <p>Loading scraper execution history...</p>
+              <p role="status" aria-live="polite">
+                Loading scraper execution history...
+              </p>
             )}
 
             {!loading && error && (
-              <div style={{ padding: '16px', background: '#FEE2E2', color: '#991B1B', borderRadius: '8px' }}>
+              <div
+                role="alert"
+                style={{
+                  padding: '16px',
+                  background: '#FEE2E2',
+                  color: '#991B1B',
+                  borderRadius: '8px',
+                }}
+              >
                 <h3>Unable to load logs</h3>
                 <p>{error}</p>
-                <button onClick={refreshLogs}>Try Again</button>
+
+                <button type="button" onClick={refreshLogs}>
+                  Try Again
+                </button>
               </div>
             )}
 
@@ -135,55 +237,66 @@ export default function ScraperLogsDrawer({
 
             {!loading && !error && logs.length > 0 && (
               <div>
-                {logs.map((log) => (
-                  <div
-                    key={log.id}
-                    style={{
-                      padding: '16px',
-                      marginBottom: '14px',
-                      border: '1px solid var(--color-border, #ddd)',
-                      borderRadius: '8px',
-                    }}
-                  >
+                {logs.map((log) => {
+                  const date = new Date(log.executionDate)
+
+                  return (
                     <div
+                      key={log.id}
                       style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '8px',
+                        padding: '16px',
+                        marginBottom: '14px',
+                        border: '1px solid var(--color-border, #ddd)',
+                        borderRadius: '8px',
                       }}
                     >
-                      <strong>
-                        {new Date(log.executionDate).toLocaleString()}
-                      </strong>
-
-                      <span
-                        style={{
-                          color: log.status === 'Success' ? '#15803D' : '#DC2626',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {log.status}
-                      </span>
-                    </div>
-
-                    <p>Duration: {log.duration} seconds</p>
-                    <p>Records Ingested: {log.recordsIngested}</p>
-
-                    {log.errorDetails && (
                       <div
                         style={{
-                          padding: '10px',
-                          background: '#FEE2E2',
-                          color: '#991B1B',
-                          borderRadius: '6px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '8px',
                         }}
                       >
-                        <strong>Error Details</strong>
-                        <p>{log.errorDetails}</p>
+                        <strong>
+                          {Number.isNaN(date.getTime())
+                            ? 'Date unavailable'
+                            : date.toLocaleString()}
+                        </strong>
+
+                        <span
+                          style={{
+                            color:
+                              log.status === 'Success'
+                                ? '#15803D'
+                                : log.status === 'Failed'
+                                  ? '#DC2626'
+                                  : '#666',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {log.status}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
+
+                      <p>Duration: {log.duration} seconds</p>
+                      <p>Records Ingested: {log.recordsIngested}</p>
+
+                      {log.errorDetails && (
+                        <div
+                          style={{
+                            padding: '10px',
+                            background: '#FEE2E2',
+                            color: '#991B1B',
+                            borderRadius: '6px',
+                          }}
+                        >
+                          <strong>Error Details</strong>
+                          <p>{log.errorDetails}</p>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
